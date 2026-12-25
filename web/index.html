@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,interactive-widget=resizes-content"><title>LightCraft Frames</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<aside id="left">
+  <nav id="tabs"></nav>
+  <div id="scroller"><div id="cards"></div></div>
+</aside>
+<main>
+  <div id="stage"><div id="empty"><h1>Add a photo to start</h1><p>Drop photos or a folder here, or pick one from LightCraft with your edits applied.</p>
+    <div class="btns"><button class="primary" data-act="library">From LightCraft</button><button data-act="open">Choose files</button></div></div>
+    <canvas id="view" hidden></canvas></div>
+  <footer id="strip"></footer>
+</main>
+<div id="scrim"></div>
+<aside id="right">
+  <div class="scroll">
+    <section data-sheet="info"><header><h2>Info</h2><button class="link" id="reset">Reset to photo</button></header><button id="logo" aria-label="Change camera logo"><canvas></canvas><span>Change logo</span></button><div id="fields"></div></section>
+    <section data-sheet="style"><header><h2>Style</h2><button class="link" id="restyle">Reset style</button></header><div id="style"></div></section>
+    <section id="cropbox" data-sheet="style"><header><h2>Crop</h2></header><div id="crop"></div></section>
+  </div>
+  <div id="actions" data-sheet="export"><button id="savepreset">Save as my preset</button><button id="exportall" hidden>Export all</button><button class="primary" id="export">Export</button></div>
+</aside>
+<nav id="mob"><button data-open="info">Info</button><button data-open="style">Style</button><button class="primary" data-open="export">Export</button></nav>
+<dialog id="brands"><header><h2>Camera logo</h2><button class="link" id="brandsclose">Close</button></header>
+  <input id="brandq" type="search" placeholder="Search brands" aria-label="Search brands"><div id="brandgrid"></div></dialog>
+<dialog id="lib"><header><h2>LightCraft library</h2><button class="link" id="libclose">Close</button></header><div id="libgrid"></div></dialog>
+<dialog id="namer"><form method="dialog"><h2>Save as my preset</h2><p>Keeps this template with your style and hidden fields.</p><input id="pname" placeholder="Preset name" maxlength="40" required><div class="btns"><button type="button" id="ncancel">Cancel</button><button class="primary" value="ok">Save</button></div></form></dialog>
+<div id="toast" role="status"></div>
+<script src="marks.js"></script><script src="render.js"></script><script src="templates.js"></script><script src="app.js"></script>
+</body></html>
