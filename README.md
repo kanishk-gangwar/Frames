@@ -21,11 +21,11 @@ Get both files from the [latest release](https://github.com/kanishk-gangwar/Fram
 ## Features
 
 - **Photos in:** choose or share photos on a phone. On the Mac, drop files or folders on the window, choose files, or pick from your LightCraft library with your edits applied. The library is only read, through a temporary copy.
-- **Change template** flips the same photo to the next template; the arrow beside it goes back. On phones you can also swipe the photo. Collages that need more photos than you added are skipped.
+- **Change template** flips the same photo to the next template; swipe the photo on a phone, or use the arrow on the Mac, to go back. Collages that need more photos than you added are skipped.
 - **Info:** camera, lens, exposure, date and credits fill in from the photo. Only the fields the current template prints are listed. Each can be retyped, or hidden with its eye button; the rest of the frame then closes up. Title and caption show the template's sample text until you type your own.
 - **Presets:** style any template, then *Save as my preset*. They appear under *Mine* and on the Mac are stored in `~/Library/Application Support/LightCraft Frames/state.json`.
 - **Logos:** *Logo* on a phone, or Info › Change logo on the Mac, lists 39 camera and phone brands, as an icon, a text logo or both. *Match photo* follows the photo's own brand, using its icon if it has one. *My own image* uses your own file instead.
-- **Fonts** include Mi Sans (Xiaomi, free to use, may not be modified) and Han Serif (Source Han Serif, SIL Open Font License), both bundled in `web/fonts`.
+- **Fonts** are bundled in `web/fonts`, so a template uses the same ones on every device: Mi Sans (Xiaomi, free to use, may not be modified), Han Serif (Source Han Serif), Inter, Libre Bodoni, GFS Didot, Libre Baskerville, Gelasio, Jost, Nunito Sans, Marcellus, Courier Prime and JetBrains Mono. All but Mi Sans use the SIL Open Font License.
 - **Exports** keep every pixel of the photo and are saved as sRGB JPEGs at the highest quality, carrying the visible info, never GPS. Very large photos (about 50 MP and up) can be scaled down on phones with little memory.
 
 ## Mac

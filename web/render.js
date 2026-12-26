@@ -1,9 +1,9 @@
 /* Drawing helpers shared by every template. Templates draw in their own units; `s` maps units to pixels. */
 const FONTS = {
   'Mi Sans': 'MiSans,Inter', 'Han Serif': '"Han Serif","Noto Serif",serif',
-  Avenir: '"Avenir Next",Inter', Helvetica: '"Helvetica Neue",Roboto', Futura: 'Futura,Inter', Optima: 'Optima,Inter',
-  Baskerville: 'Baskerville,"Han Serif","Noto Serif",serif', Didot: 'Didot,"Noto Serif",serif', Bodoni: '"Bodoni 72 Oldstyle","Noto Serif",serif', Georgia: 'Georgia,"Noto Serif",serif',
-  Typewriter: '"American Typewriter","Cutive Mono",monospace', Mono: 'Menlo,"Droid Sans Mono",monospace',
+  Avenir: '"Nunito Sans",Inter', Helvetica: 'Inter', Futura: 'Jost,Inter', Optima: 'Marcellus,Inter',
+  Baskerville: '"Libre Baskerville","Han Serif",serif', Didot: '"GFS Didot","Han Serif",serif', Bodoni: '"Libre Bodoni","Han Serif",serif', Georgia: 'Gelasio,"Han Serif",serif',
+  Typewriter: '"Courier Prime",monospace', Mono: '"JetBrains Mono",monospace',
 };
 const FALLBACK = ',"PingFang SC","Kohinoor Devanagari",sans-serif';
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -43,7 +43,7 @@ function describe(info, tpl, style) {
 function blurred(src) {
   const w = 160, h = Math.max(8, Math.round(w * src.height / src.width));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d'); x.drawImage(src, 0, 0, w, h);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, w, h);
   const im = x.getImageData(0, 0, w, h), a = im.data, r = 14;
   const pass = (n, lines, step, jump) => {
     const buf = new Float32Array(n);
@@ -136,10 +136,13 @@ class Pen {
   }
   blurFill(x, y, w, h) {
     const p = this.photos[0], c = this.x;
-    p.blur = p.blur || blurred(p.img);
+    p.blur = p.blur || blurred(p.preview || p.img);
     c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.imageSmoothingQuality = 'high';
     const k = Math.max(w / p.blur.width, h / p.blur.height), W = p.blur.width * k, H = p.blur.height * k;
-    c.drawImage(p.blur, x + (w - W) / 2, y + (h - H) / 2, W, H);
+    // Smooth scaling from the tiny blur straight to full size takes over a second on phones, so the last step is a plain one.
+    let src = p.blur; const mid = 1200 / p.blur.width;
+    if (W * this.s > 1600) { src = document.createElement('canvas'); src.width = 1200; src.height = Math.round(p.blur.height * mid); const m = src.getContext('2d', { willReadFrequently: true }); m.imageSmoothingQuality = 'high'; m.drawImage(p.blur, 0, 0, src.width, src.height); c.imageSmoothingQuality = 'low'; }
+    c.drawImage(src, x + (w - W) / 2, y + (h - H) / 2, W, H);
     if (this.style.mono) { c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(x, y, w, h); }
     c.restore();
   }

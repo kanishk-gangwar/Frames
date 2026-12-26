@@ -9,11 +9,12 @@
   <div id="cta"><button class="primary" data-act="open">Choose a photo</button></div>
 </aside>
 <main>
-  <header id="top"><button class="icon" id="leave" aria-label="Close photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><button class="icon" data-open="templates" aria-label="All templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="6" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/><rect x="13" y="12" width="7" height="8" rx="1.5"/></svg></button></header>
+  <header id="top"><button class="icon" id="leave" aria-label="Close photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><span id="topname" role="status"></span><button class="icon" data-open="templates" aria-label="All templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="6" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/><rect x="13" y="12" width="7" height="8" rx="1.5"/></svg></button></header>
   <div id="stage"><div id="empty"><h1>Add a photo to start</h1><p>Drop photos or a folder here, or pick one from LightCraft with your edits applied.</p>
     <div class="btns"><button class="primary" data-act="library">From LightCraft</button><button data-act="open">Choose files</button></div></div>
-    <canvas id="view" hidden></canvas></div>
-  <div id="flip" hidden><button id="flipback" aria-label="Previous template"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg></button><span id="flipname" role="status"></span><button id="flipnext">Change template</button><button id="flipfwd" aria-label="Next template"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
+    <canvas id="view" hidden></canvas>
+    <div id="saving" role="status"><div class="mark"><i></i><i></i><i></i><i></i><b></b></div><p></p><small>Keeping every pixel of your photo</small></div></div>
+  <div id="flip" hidden><button id="flipback" aria-label="Previous template"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6l-6 6 6 6"/></svg></button><span id="flipname" role="status"></span><button id="flipnext">Change template</button></div>
   <footer id="strip"></footer>
 </main>
 <aside id="right">

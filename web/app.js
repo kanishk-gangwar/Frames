@@ -52,7 +52,7 @@ async function addPhotos(list) {
   refresh();
 }
 
-const BIG = { 'Mi Sans': 'MiSans', 'Han Serif': '"Han Serif"' }, loaded = {};
+const HAN = '"Han Serif"', BIG = { 'Mi Sans': 'MiSans', 'Han Serif': HAN, Baskerville: HAN, Didot: HAN, Bodoni: HAN, Georgia: HAN }, loaded = {};
 const fontReady = (t, style = {}) => Promise.all([style.font || t.font || 'Mi Sans', t.serif && 'Han Serif'].filter(Boolean).map(bigFont));
 const bigFont = name => !BIG[name] ? null : loaded[name] ||= Promise.all([400, 700].map(w => document.fonts.load(`${w} 20px ${BIG[name]}`)));
 
@@ -196,7 +196,7 @@ function infoPanel() {
     b.onclick = guard(async () => { p.info.location = await host('place', { gps: p.gps }); refresh(); }); $('fields').append(b);
   }
 }
-const FONT_LIST = android ? [['Mi Sans', 'Mi Sans'], ['Han Serif', 'Han Serif'], ['Avenir', 'Clean'], ['Helvetica', 'Roboto'], ['Baskerville', 'Serif'], ['Typewriter', 'Typewriter'], ['Mono', 'Mono']] : Object.keys(FONTS).map(f => [f, f]);
+const FONT_LIST = Object.entries({ 'Mi Sans': 'Mi Sans', 'Han Serif': 'Han Serif', Avenir: 'Nunito Sans', Helvetica: 'Inter', Futura: 'Jost', Optima: 'Marcellus', Baskerville: 'Libre Baskerville', Didot: 'GFS Didot', Bodoni: 'Libre Bodoni', Georgia: 'Gelasio', Typewriter: 'Courier Prime', Mono: 'JetBrains Mono' });
 function select(opts, value, on) {
   const s = document.createElement('select'); for (const [v, l] of opts) s.add(new Option(l, v, false, v === value)); s.onchange = () => on(s.value); return s;
 }
@@ -241,7 +241,7 @@ function strip() {
 function refresh(keepCards = false) {
   document.body.classList.toggle('home', !photo());
   tabs(); infoPanel(); stylePanel(); strip(); draw(); if (!keepCards) cards();
-  $('flip').hidden = !photo(); $('flipname').textContent = (presetOf(S.tpl) || tpl()).name;
+  $('flip').hidden = !photo(); $('flipname').textContent = $('topname').textContent = (presetOf(S.tpl) || tpl()).name;
   const n = S.photos.length; for (const id of ['export', 'savepreset', 'savepreset2', 'reset']) $(id).disabled = !n;
   $('exportall').hidden = n < 2 || (tpl().slots || 1) > 1; $('exportall').textContent = small() ? `Save all ${n} photos` : `Export all ${n}`; if (small()) $('export').textContent = 'Save this photo';
   if (small() && open() === 'logo') brandGrid($('logogrid'));
@@ -259,7 +259,7 @@ async function full(index) {
   const t = tpl(), src = slots(t, index), list = []; await fontReady(t, S.style);
   // Six- and nine-photo grids print each photo small, so they load at the size they need.
   const max = src.length > 3 ? (phone ? 3000 : 4500) : 0, once = {};
-  for (const p of src) list.push({ ...p, blur: null, img: await (once[p.path] ||= loadImg(imgURL(p.path, max))) });
+  for (const p of src) list.push({ ...p, preview: p.img, img: await (once[p.path] ||= loadImg(imgURL(p.path, max))) });
   const cv = renderFrame(t, list, src[0].info, S.style);
   if (await lostPhoto(cv, t, list, src)) throw new Error('This phone ran out of memory for that photo. Close other apps and try again');
   let data = '';
@@ -281,7 +281,8 @@ async function renderOnce(photos, id, set) {
   return full(S.active = 0);
 }
 const SAVED = ios ? 'Saved to Photos' : android ? 'Saved to Pictures' : 'Exported';
-const setBusy = on => { S.busy = on; for (const id of ['flipback', 'flipnext', 'flipfwd', 'mobflip', 'mobphoto', 'mobsave', 'leave']) $(id).disabled = on; $('mobsave').lastElementChild.textContent = on ? 'Saving' : 'Save'; };
+/** The loader only moves by transform and opacity, so it keeps going while the page is busy drawing. Resolves once it is on screen. */
+const setBusy = (on, text = 'Saving your frame') => { S.busy = on; if (on) $('saving').querySelector('p').textContent = text; $('saving').classList.toggle('on', on); document.querySelectorAll('#top button, #mob button, #flip button').forEach(b => { b.disabled = on; }); $('mobsave').lastElementChild.textContent = on ? 'Saving' : 'Save'; return new Promise(r => { requestAnimationFrame(() => setTimeout(r, 60)); setTimeout(r, 250); }); };
 /** On phones a finished export offers what usually comes next. */
 const saved = (paths, msg) => { if (!small()) return toast(msg, [phone ? 'Share' : 'Show in Finder', () => host('reveal', { paths })]); S.last = paths; $('done').querySelector('span').textContent = paths.length > 1 ? `${paths.length} photos saved` : SAVED; sheet('done'); };
 const actions = {
@@ -297,7 +298,7 @@ const actions = {
 };
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = actions[b.dataset.act]);
 $('libclose').onclick = () => $('lib').close();
-$('flipback').onclick = () => flip(-1); $('flipnext').onclick = $('flipfwd').onclick = $('mobflip').onclick = () => flip(1);
+$('flipback').onclick = () => flip(-1); $('flipnext').onclick = $('mobflip').onclick = () => flip(1);
 $('mobphoto').onclick = $('another').onclick = () => actions.change();
 $('mobsave').onclick = () => S.photos.length > 1 && (tpl().slots || 1) < 2 ? sheet('export') : $('export').click();
 $('share').onclick = () => host('reveal', { paths: S.last });
@@ -317,13 +318,13 @@ $('namer').onclose = () => {
 };
 $('export').onclick = guard(async () => {
   sheet(''); const path = await host('saveTo', { name: `${photo().name}-${tpl().id}.jpg` }); if (!path) return;
-  $('export').disabled = true; $('export').textContent = 'Exporting'; setBusy(true);
-  try { const out = await host('write', { ...await full(S.active), path }); S.saved = true; saved([out], SAVED); }
+  $('export').disabled = true; $('export').textContent = 'Exporting';
+  try { await setBusy(true); const out = await host('write', { ...await full(S.active), path }); S.saved = true; saved([out], SAVED); }
   finally { setBusy(false); $('export').disabled = false; $('export').textContent = small() ? 'Save this photo' : 'Export'; }
 });
 $('exportall').onclick = guard(async () => {
   sheet(''); const dir = await host('folder'); if (!dir) return; const b = $('exportall'); b.disabled = true; setBusy(true); const done = [];
-  try { for (let i = 0; i < S.photos.length; i++) { b.textContent = `Exporting ${i + 1} of ${S.photos.length}`; done.push(await host('write', { ...await full(i), path: `${dir}/${S.photos[i].name}-${tpl().id}.jpg`, unique: true })); }
+  try { for (let i = 0; i < S.photos.length; i++) { b.textContent = `Exporting ${i + 1} of ${S.photos.length}`; await setBusy(true, `Saving ${i + 1} of ${S.photos.length}`); done.push(await host('write', { ...await full(i), path: `${dir}/${S.photos[i].name}-${tpl().id}.jpg`, unique: true })); }
     S.saved = true; saved(done, `Exported ${S.photos.length} photos`); }
   finally { const saved = S.saved; setBusy(false); b.disabled = false; refresh(); S.saved = saved; }
 });
@@ -395,6 +396,7 @@ if (phone) { document.querySelectorAll('[data-act="library"]').forEach(b => b.re
 var booted = (async () => {
   try { const s = JSON.parse(await host('load')); Object.assign(S, { presets: s.presets || [], author: s.author || '', tpl: s.tpl || S.tpl, cat: s.cat || S.cat, style: await hydrate(s.style || {}) }); }
   catch (e) { toast('Saved presets could not be read'); }
-  await Promise.all([400, 500, 700].map(w => document.fonts.load(`${w} 20px Inter`))).catch(() => {});
+  const small = ['Inter', 'Libre Bodoni', 'GFS Didot', 'Libre Baskerville', 'Gelasio', 'Jost', 'Nunito Sans', 'Marcellus', 'Courier Prime', 'JetBrains Mono'];
+  await Promise.all(small.flatMap(f => [400, 500, 700].map(w => document.fonts.load(`${w} 20px "${f}"`)))).catch(() => {});
   refresh(); if (phone) host('ready');
 })();
