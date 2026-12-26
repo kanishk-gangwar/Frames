@@ -262,12 +262,9 @@ async function full(index) {
   for (const p of src) list.push({ ...p, preview: p.img, img: await (once[p.path] ||= loadImg(imgURL(p.path, max))) });
   const cv = renderFrame(t, list, src[0].info, S.style);
   if (await lostPhoto(cv, t, list, src)) throw new Error('This phone ran out of memory for that photo. Close other apps and try again');
+  // toBlob waits for idle moments, which a phone may not have for over ten seconds; this encodes straight away.
   let data = '';
-  for (const q of [1, .95]) {
-    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', q));
-    if (blob?.size) data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result?.split(',')[1] || ''); f.onerror = () => r(''); f.readAsDataURL(blob); });
-    if (data) break;
-  }
+  for (const q of [1, .95]) { data = cv.toDataURL('image/jpeg', q).split(',')[1] || ''; if (data) break; }
   cv.width = cv.height = 0;
   if (!data) throw new Error('This frame is too large to export');
   const hidden = new Set(S.style.hidden || []);
