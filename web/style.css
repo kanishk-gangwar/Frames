@@ -25,6 +25,8 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #view{max-width:100%;max-height:100%;min-height:0;box-shadow:0 6px 30px rgba(0,0,0,.5)}
 #empty{text-align:center;max-width:360px}#empty h1{font-size:20px;font-weight:600}#empty p{color:var(--dim);margin:8px 0 18px}
 .btns{display:flex;gap:8px;justify-content:center}
+#flip{display:flex;align-items:center;gap:10px;padding:8px 14px}#flip[hidden]{display:none}
+#flipname{flex:1;min-width:0;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #strip{display:flex;gap:8px;padding:10px 14px;background:var(--panel);overflow-x:auto;align-items:center;min-height:84px;border-top:1px solid var(--line)}
 .shot{position:relative;flex:none}.shot img{height:58px;display:block;border-radius:3px;opacity:.6}.shot.on img{opacity:1;outline:2px solid var(--amber)}
 .shot button{position:absolute;top:2px;right:2px;padding:0 5px;display:none;font-size:11px}.shot:hover button{display:block}
@@ -69,6 +71,7 @@ body{display:flex;flex-direction:column;font-size:14px;-webkit-tap-highlight-col
 main{order:0;flex:1}#left{order:1;flex:none}#mob{order:2}
 #stage{padding:14px}#empty h1{font-size:19px}
 #strip{min-height:0;padding:8px 12px}.shot img{height:46px}.shot button{display:block}
+#flip{padding:4px 12px 10px}#flip button{min-height:46px;font-size:15px}#flipback{min-width:46px}
 #tabs{justify-content:flex-start;gap:2px;padding:8px 8px 4px;overflow-x:auto}#tabs button{font-size:14px;padding:8px 11px}
 #scroller{overflow-x:auto;overflow-y:hidden;flex:none}
 #cards{columns:auto;display:flex;gap:12px;padding:6px 14px 10px;width:max-content;min-height:150px;align-items:flex-end}

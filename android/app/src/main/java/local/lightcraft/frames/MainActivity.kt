@@ -73,7 +73,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         onBackPressedDispatcher.addCallback(this) {
-            web.evaluateJavascript("window.goBack ? goBack() : false") { if (it != "true") moveTaskToBack(true) }
+            web.evaluateJavascript("window.goBack ? goBack() : false") {
+                when (it) {
+                    "true" -> Unit
+                    "\"busy\"" -> moveTaskToBack(true)
+                    else -> finish()
+                }
+            }
         }
         if (savedInstanceState == null) receive(intent)
         web.loadUrl("$ORIGIN/index.html")
@@ -81,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (ready) web.evaluateJavascript("startFresh()", null)
         receive(intent)
     }
 

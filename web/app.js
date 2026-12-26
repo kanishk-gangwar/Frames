@@ -12,7 +12,7 @@ function host(op, data = {}) {
 const FIELDS = [['brand', 'Brand'], ['model', 'Camera'], ['lens', 'Lens'], ['focal', 'Focal length'], ['aperture', 'Aperture'], ['shutter', 'Shutter'], ['iso', 'ISO'],
   ['date', 'Date'], ['time', 'Time'], ['location', 'Location'], ['author', 'Photo by'], ['title', 'Title'], ['caption', 'Caption']];
 const HINT = { focal: '24mm', aperture: 'f/4.5', shutter: '1/250s', iso: '100', location: 'Place', author: 'Your name' };
-const S = { photos: [], active: 0, tpl: 'one-line', cat: 'Hot', style: {}, presets: [], author: '', seq: 0 };
+const S = { photos: [], active: 0, tpl: 'one-line', cat: 'Hot', style: {}, presets: [], author: '', seq: 0, session: 0, busy: false };
 
 const presetOf = id => S.presets.find(p => p.id === id);
 const baseOf = id => TEMPLATES.find(t => t.id === (presetOf(id)?.base || id)) || TEMPLATES[0];
@@ -37,8 +37,12 @@ async function makePhoto(p) {
   return { ...p, id: ++S.seq, img, info: { ...p.info }, original: { ...p.info }, crop: { z: 1, x: .5, y: .5 } };
 }
 async function addPhotos(list) {
-  const was = S.photos.length; let bad = 0;
-  for (const p of list) try { S.photos.push(await makePhoto(p)); } catch { bad++; }
+  const was = S.photos.length, session = S.session; let bad = 0;
+  for (const p of list) {
+    let made; try { made = await makePhoto(p); } catch { bad++; }
+    if (session !== S.session) return;
+    if (made) S.photos.push(made);
+  }
   if (S.photos.length > was) S.active = was;
   if (bad || !list.length) toast(bad ? `${bad} file${bad > 1 ? 's' : ''} could not be opened` : 'No photos found there');
   refresh();
@@ -70,7 +74,7 @@ let cardRun = 0;
 async function cards() {
   const run = ++cardRun, list = S.cat === 'Mine' ? S.presets : TEMPLATES.filter(t => t.cat === S.cat);
   const made = list.map(item => {
-    const b = document.createElement('div'); b.className = 'card' + (item.id === S.tpl ? ' on' : ''); b.tabIndex = 0; b.setAttribute('role', 'button');
+    const b = document.createElement('div'); b.className = 'card' + (item.id === S.tpl ? ' on' : ''); b.dataset.id = item.id; b.tabIndex = 0; b.setAttribute('role', 'button');
     b.onclick = () => pick(item.id); b.onkeydown = e => { if (e.key === 'Enter') pick(item.id); };
     const cv = document.createElement('canvas'), s = document.createElement('span'); s.textContent = item.name; cv.width = 260; cv.height = 180; b.append(cv, s);
     if (presetOf(item.id)) {
@@ -97,11 +101,22 @@ async function hydrate(style) {
   if (s.markSrc) s.markImg = await loadImg(s.markSrc).catch(() => null);
   return s;
 }
-const pick = guard(async id => {
-  const p = presetOf(id), old = S.style; S.tpl = id;
-  S.style = p ? await hydrate(p.style) : { mark: old.mark, markSrc: old.markSrc, markImg: old.markImg, hidden: old.hidden, dateFormat: old.dateFormat };
-  store(); document.querySelectorAll('.card').forEach(c => c.classList.remove('on')); refresh();
+const pick = guard(async (id, old = S.style, keepCards = false) => {
+  const p = presetOf(id); S.tpl = id;
+  const style = p ? await hydrate(p.style) : { mark: old.mark, markSrc: old.markSrc, markImg: old.markImg, hidden: old.hidden, dateFormat: old.dateFormat };
+  if (S.tpl !== id) return;
+  S.style = style; store(); document.querySelectorAll('.card').forEach(c => c.classList.toggle('on', c.dataset.id === id)); refresh(keepCards);
 });
+/** Templates that need more photos than are loaded are skipped. Passing through a preset must not leak its logo or hidden fields into the next template. */
+let ownStyle = null;
+async function flip(dir) {
+  const all = [...TEMPLATES, ...S.presets].filter(t => (baseOf(t.id).slots || 1) <= S.photos.length || t.id === S.tpl);
+  const next = all[(all.findIndex(t => t.id === S.tpl) + dir + all.length) % all.length];
+  const from = presetOf(S.tpl) ? ownStyle || S.style : ownStyle = S.style;
+  const cat = presetOf(next.id) ? 'Mine' : next.cat, same = cat === S.cat; S.cat = cat;
+  await pick(next.id, from, same);
+  document.querySelector('.card.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
 
 const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
 function field(label, el, eye) {
@@ -154,8 +169,9 @@ function strip() {
     d.append(im, x); return d;
   }));
 }
-function refresh() {
-  tabs(); infoPanel(); stylePanel(); strip(); draw(); cards();
+function refresh(keepCards = false) {
+  tabs(); infoPanel(); stylePanel(); strip(); draw(); if (!keepCards) cards();
+  $('flip').hidden = !photo(); $('flipname').textContent = (presetOf(S.tpl) || tpl()).name;
   const n = S.photos.length; for (const id of ['export', 'savepreset', 'reset']) $(id).disabled = !n;
   $('exportall').hidden = n < 2 || (tpl().slots || 1) > 1; $('exportall').textContent = `Export all ${n}`;
 }
@@ -193,6 +209,7 @@ async function renderOnce(photos, id, set) {
   const known = new Set(FIELDS.map(f => f[0])); for (const [k, v] of Object.entries(set)) known.has(k) ? photo().info[k] = v : S.style[k] = v;
   return full(S.active = 0);
 }
+const setBusy = on => { S.busy = on; for (const id of ['flipback', 'flipnext']) $(id).disabled = on; };
 const actions = {
   open: guard(async () => { const l = await host('open'); if (l.length) await addPhotos(l); }),
   library: guard(async () => {
@@ -205,6 +222,7 @@ const actions = {
 };
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = actions[b.dataset.act]);
 $('libclose').onclick = () => $('lib').close();
+$('flipback').onclick = () => flip(-1); $('flipnext').onclick = () => flip(1);
 $('reset').onclick = () => { photo().info = { ...photo().original }; refresh(); };
 $('restyle').onclick = () => { S.style = {}; store(); refresh(); };
 $('savepreset').onclick = () => { $('pname').value = ''; $('namer').returnValue = ''; $('namer').showModal(); };
@@ -216,15 +234,15 @@ $('namer').onclose = () => {
 };
 $('export').onclick = guard(async () => {
   sheet(''); const path = await host('saveTo', { name: `${photo().name}-${tpl().id}.jpg` }); if (!path) return;
-  $('export').disabled = true; $('export').textContent = 'Exporting';
+  $('export').disabled = true; $('export').textContent = 'Exporting'; setBusy(true);
   try { const out = await host('write', { ...await full(S.active), path }); toast(phone ? 'Saved to Pictures' : 'Exported', [phone ? 'Share' : 'Show in Finder', () => host('reveal', { paths: [out] })]); }
-  finally { $('export').disabled = false; $('export').textContent = 'Export'; }
+  finally { setBusy(false); $('export').disabled = false; $('export').textContent = 'Export'; }
 });
 $('exportall').onclick = guard(async () => {
-  sheet(''); const dir = await host('folder'); if (!dir) return; const b = $('exportall'); b.disabled = true; const done = [];
+  sheet(''); const dir = await host('folder'); if (!dir) return; const b = $('exportall'); b.disabled = true; setBusy(true); const done = [];
   try { for (let i = 0; i < S.photos.length; i++) { b.textContent = `Exporting ${i + 1} of ${S.photos.length}`; done.push(await host('write', { ...await full(i), path: `${dir}/${S.photos[i].name}-${tpl().id}.jpg`, unique: true })); }
     toast(`Exported ${S.photos.length} photos`, [phone ? 'Share' : 'Show in Finder', () => host('reveal', { paths: done })]); }
-  finally { b.disabled = false; refresh(); }
+  finally { setBusy(false); b.disabled = false; refresh(); }
 });
 
 function drawMark(cv, brand, mark, ink = '#111111', word) {
@@ -267,7 +285,13 @@ $('brandq').oninput = brandGrid; $('brandsclose').onclick = () => $('brands').cl
 const sheet = name => { document.body.dataset.sheet = name || ''; };
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => sheet(document.body.dataset.sheet === b.dataset.open ? '' : b.dataset.open));
 $('scrim').onclick = () => sheet('');
-window.goBack = () => { const d = document.querySelector('dialog[open]'); if (d) { d.close(''); return true; } if (document.body.dataset.sheet) { sheet(''); return true; } return false; };
+window.goBack = () => { const d = document.querySelector('dialog[open]'); if (d) { d.close(''); return true; } if (document.body.dataset.sheet) { sheet(''); return true; } return S.busy ? 'busy' : false; };
+/** The phone calls this each time the app is opened again; the template, presets and name are kept. */
+window.startFresh = () => {
+  if (S.busy) return;
+  document.querySelectorAll('dialog[open]').forEach(d => d.close('')); sheet(''); $('toast').classList.remove('on');
+  S.session++; S.photos = []; S.active = 0; refresh();
+};
 if (phone) { document.querySelectorAll('[data-act="library"]').forEach(b => b.remove()); document.querySelector('[data-act="open"]').className = 'primary'; document.querySelector('#empty p').textContent = 'Choose photos here, or share them to this app from your gallery.'; }
 
 var booted = (async () => {
