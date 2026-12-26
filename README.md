@@ -1,16 +1,34 @@
 # LightCraft Frames
 
-**Android app:** download [`release/Frames.apk`](release/Frames.apk), open it on your phone (Android 10 or newer) and allow the install.
+Photo info frames for your shots, on Android, iPhone and Mac: 57 templates (Popular, Minimal, Frames, Collage, Covers) plus your own presets.
 
-A small Mac, Android and iPhone app that puts photo info frames around your shots: 57 templates (Popular, Minimal, Frames, Collage, Covers) plus your own presets.
+![The template gallery on a phone](docs/templates.png)
 
-- **Photos in:** drop files or folders on the window, choose files, or pick from your LightCraft library with your edits applied. The library is only read, through a temporary copy.
+## Download
+
+Get both files from the [latest release](https://github.com/kanishk-gangwar/Frames/releases/latest).
+
+- **Android 10 or newer:** open `Frames-Android.apk` on the phone and allow the install. It installs over an older version.
+- **iPhone, iOS 17 or newer:** `Frames-iPhone-unsigned.ipa` has no Apple signature, so an iPhone won't open it directly. Sign it with your own Apple ID in a sideloading tool, or [run it from Xcode](#iphone). With a free Apple ID it stops opening after 7 days until you install it again.
+- **Mac:** build it with `./build.sh`.
+
+## How it works
+
+1. Pick a template, then choose a photo.
+2. Tap **Change template**, or swipe the photo, until you like one.
+3. Tap **Edit** to change the text, logo, colours or crop, then **Save**.
+
+## Features
+
+- **Photos in:** choose or share photos on a phone. On the Mac, drop files or folders on the window, choose files, or pick from your LightCraft library with your edits applied. The library is only read, through a temporary copy.
 - **Change template** flips the same photo to the next template; the arrow beside it goes back. On phones you can also swipe the photo. Collages that need more photos than you added are skipped.
 - **Info:** camera, lens, exposure, date and credits fill in from the photo. Only the fields the current template prints are listed. Each can be retyped, or hidden with its eye button; the rest of the frame then closes up. Title and caption show the template's sample text until you type your own.
-- **Presets:** style any template, then *Save as my preset*. They appear under *Mine* and are stored in `~/Library/Application Support/LightCraft Frames/state.json`.
-- **Logos:** Info › Change logo lists 39 camera and phone brands, as an icon, a text logo or both. *Match photo* follows the photo's own brand, using its icon if it has one. *My own image* uses your own file instead.
+- **Presets:** style any template, then *Save as my preset*. They appear under *Mine* and on the Mac are stored in `~/Library/Application Support/LightCraft Frames/state.json`.
+- **Logos:** *Logo* on a phone, or Info › Change logo on the Mac, lists 39 camera and phone brands, as an icon, a text logo or both. *Match photo* follows the photo's own brand, using its icon if it has one. *My own image* uses your own file instead.
 - **Fonts** include Mi Sans (Xiaomi, free to use, may not be modified) and Han Serif (Source Han Serif, SIL Open Font License), both bundled in `web/fonts`.
 - **Exports** keep every pixel of the photo and are saved as sRGB JPEGs at the highest quality, carrying the visible info, never GPS. Very large photos (about 50 MP and up) can be scaled down on phones with little memory.
+
+## Mac
 
 Build: `./build.sh` (needs Xcode's command line tools). Command line:
 
@@ -28,7 +46,7 @@ It opens photos from the picker or the share sheet, and saves to `Pictures/Light
 
 ## iPhone
 
-`ios/Frames.xcodeproj` is the same kind of shell for iOS 17 or newer. Open it in Xcode, choose your team under *Signing & Capabilities*, connect the iPhone and press Run. With a free Apple ID the app stops opening after 7 days until you run it again.
+`ios/Frames.xcodeproj` is the same kind of shell for iOS 17 or newer. It opens photos from the picker or the share sheet and saves to Photos. Open it in Xcode, choose your team under *Signing & Capabilities*, connect the iPhone and press Run. With a free Apple ID the app stops opening after 7 days until you run it again.
 
 ## Layout
 
