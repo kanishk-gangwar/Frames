@@ -12,7 +12,7 @@ function host(op, data = {}) {
 const FIELDS = [['brand', 'Brand'], ['model', 'Camera'], ['lens', 'Lens'], ['focal', 'Focal length'], ['aperture', 'Aperture'], ['shutter', 'Shutter'], ['iso', 'ISO'],
   ['date', 'Date'], ['time', 'Time'], ['location', 'Location'], ['author', 'Photo by'], ['title', 'Title'], ['caption', 'Caption']];
 const HINT = { focal: '24mm', aperture: 'f/4.5', shutter: '1/250s', iso: '100', location: 'Place', author: 'Your name' };
-const S = { photos: [], active: 0, tpl: 'one-line', cat: 'Hot', style: {}, presets: [], author: '', seq: 0, session: 0, busy: false, saved: false };
+const S = { photos: [], active: 0, tpl: 'one-line', cat: 'Hot', style: {}, off: {}, presets: [], author: '', seq: 0, session: 0, busy: false, saved: false };
 
 const presetOf = id => S.presets.find(p => p.id === id);
 const baseOf = id => TEMPLATES.find(t => t.id === (presetOf(id)?.base || id)) || TEMPLATES[0];
@@ -24,7 +24,7 @@ const LABEL = { Hot: 'Popular', Param: 'Minimal', Frame: 'Frames', Collage: 'Col
 const slots = (t, n = S.active) => Array.from({ length: Math.min(t.slots || t.upTo || 1, S.photos.length) }, (_, i) => S.photos[(n + i) % S.photos.length]);
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('That photo could not be opened')); i.src = src; });
 const imgURL = (path, max) => `/img?p=${encodeURIComponent(path)}&max=${max}`;
-const store = () => host('store', { json: JSON.stringify({ presets: S.presets, author: S.author, style: { ...S.style, markImg: undefined }, tpl: S.tpl, cat: S.cat }) });
+const store = () => host('store', { json: JSON.stringify({ presets: S.presets, author: S.author, off: S.off, style: { ...S.style, markImg: undefined }, tpl: S.tpl, cat: S.cat }) });
 
 function toast(msg, action) {
   const t = $('toast'); t.textContent = msg;
@@ -97,9 +97,9 @@ async function cards() {
   let at = 0;
   for (const { cv, item } of made) {
     await fontReady(baseOf(item.id), item.style); if (run !== cardRun) return;
-    const t = baseOf(item.id), mark = { mark: S.style.mark, markImg: S.style.markImg };
+    const t = baseOf(item.id);
     const own = photo(), shots = own ? slots(t) : samples(at++, t.slots || 1);
-    const c = renderFrame(t, shots, shots[0].info, item.style ? await hydrate(item.style) : mark, small() ? 620 : 560);
+    const c = renderFrame(t, shots, shots[0].info, item.style ? await hydrate(item.style) : logoFor(item.id, S.style), small() ? 620 : 560);
     cv.replaceWith(c); // a canvas resized in place can stay partly unpainted on Android
     await new Promise(r => setTimeout(r));
   }
@@ -135,13 +135,17 @@ async function hydrate(style) {
   if (s.markSrc) s.markImg = await loadImg(s.markSrc).catch(() => null);
   return s;
 }
+/** Each template remembers what was turned off on it, so details hidden on one frame still show on the next. Presets carry their own style. */
+const turnOff = change => { if (!presetOf(S.tpl)) S.off[S.tpl] = { ...S.off[S.tpl], ...change }; };
+/** The logo that follows the user between templates; "No logo" stays with the template it was chosen on. */
+const logoFor = (id, old) => { const shown = old.mark === 'none' ? old.shownMark : old.mark; return { mark: S.off[id]?.logo ? 'none' : shown, shownMark: shown, markSrc: old.markSrc, markImg: old.markImg }; };
 const pick = guard(async (id, old = S.style, keepCards = false) => {
   const p = presetOf(id); S.tpl = id;
-  const style = p ? await hydrate(p.style) : { mark: old.mark, markSrc: old.markSrc, markImg: old.markImg, hidden: old.hidden, dateFormat: old.dateFormat };
+  const style = p ? await hydrate(p.style) : { ...logoFor(id, old), hidden: [...(S.off[id]?.hidden || [])], dateFormat: old.dateFormat };
   if (S.tpl !== id) return;
   S.style = style; store(); document.querySelectorAll('.card').forEach(c => c.classList.toggle('on', c.dataset.id === id)); refresh(keepCards);
 });
-/** Templates that need more photos than are loaded are skipped. Passing through a preset must not leak its logo or hidden fields into the next template. */
+/** Templates that need more photos than are loaded are skipped. Passing through a preset must not leak its logo into the next template. */
 let ownStyle = null;
 async function flip(dir) {
   // On a phone the categories take turns, so each tap looks different from the last.
@@ -187,7 +191,7 @@ function infoPanel() {
     i.value = p?.info[k] ?? ''; i.placeholder = t[k] || HINT[k] || ''; i.classList.toggle('blank', !i.value);
     i.oninput = () => { p.info[k] = i.value; i.classList.toggle('blank', !i.value); if (k === 'brand') logoButton(); if (k === 'author') { S.author = i.value; store(); } printed(); draw(); later(); };
     const e = document.createElement('button'), off = hidden.has(k); e.className = 'eye'; e.title = off ? 'Show on frame' : 'Hide on frame'; e.setAttribute('aria-label', `${e.title}: ${label}`); e.innerHTML = EYE + (off ? '<path d="M4 20L20 4"/>' : '') + '</svg>';
-    e.onclick = () => { off ? hidden.delete(k) : hidden.add(k); S.style.hidden = [...hidden]; store(); infoPanel(); draw(); later(); };
+    e.onclick = () => { off ? hidden.delete(k) : hidden.add(k); S.style.hidden = [...hidden]; turnOff({ hidden: [...hidden] }); store(); infoPanel(); draw(); later(); };
     const row = field(label, i, e); row.dataset.k = k; if (off) row.classList.add('off'); return row;
   }));
   printed();
@@ -305,7 +309,7 @@ $('leave').onclick = () => leave();
   $('stage').addEventListener('touchstart', e => { from = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
   $('stage').addEventListener('touchend', e => { if (!from || !photo() || S.busy) return; const t = e.changedTouches[0], dx = t.clientX - from[0], dy = t.clientY - from[1]; from = null; if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(dy)) flip(dx < 0 ? 1 : -1); }, { passive: true }); }
 $('reset').onclick = () => { photo().info = { ...photo().original }; refresh(); };
-$('restyle').onclick = () => { S.style = {}; store(); refresh(); };
+$('restyle').onclick = () => { S.style = {}; delete S.off[S.tpl]; store(); refresh(); };
 $('savepreset').onclick = () => { $('pname').value = ''; $('namer').returnValue = ''; $('namer').showModal(); };
 $('ncancel').onclick = () => $('namer').close('');
 $('namer').onclose = () => {
@@ -345,7 +349,7 @@ function brandGrid(g = $('brandgrid')) {
     const c = document.createElement(paint ? 'canvas' : 'i'); if (paint) paint(c); else c.textContent = label === 'No logo' ? '∅' : label === 'My own image' ? '+' : 'Auto';
     b.append(c, s); b.onclick = fn; return b;
   };
-  const choose = (mark, brand) => { S.style.mark = mark; if (brand !== undefined) p.info.brand = brand; $('brands').close(); store(); refresh(); };
+  const choose = (mark, brand) => { if (mark !== 'none') S.style.shownMark = mark; else if (S.style.mark !== 'none') S.style.shownMark = S.style.mark; S.style.mark = mark; turnOff({ logo: mark === 'none' }); if (brand !== undefined) p.info.brand = brand; $('brands').close(); store(); refresh(); };
   const head = t => { if (g.id !== 'brandgrid') return; const h = document.createElement('h3'); h.textContent = t; out.push(h); };
   const mode = S.style.mark || 'auto', mine = markOf(p.info.brand);
   if (!q) out.push(tile('Match photo', mode === 'auto', () => choose('auto', p.original.brand)), tile('No logo', mode === 'none', () => choose('none')),
@@ -391,7 +395,7 @@ window.resumed = away => { const fresh = !S.busy && (S.saved || away > 300); if 
 if (phone) { document.querySelectorAll('[data-act="library"]').forEach(b => b.remove()); document.querySelector('#empty [data-act="open"]').className = 'primary'; document.querySelector('#empty p').textContent = 'Choose photos here, or share them to this app from your gallery.'; }
 
 var booted = (async () => {
-  try { const s = JSON.parse(await host('load')); Object.assign(S, { presets: s.presets || [], author: s.author || '', tpl: s.tpl || S.tpl, cat: s.cat || S.cat, style: await hydrate(s.style || {}) }); }
+  try { const s = JSON.parse(await host('load')); Object.assign(S, { presets: s.presets || [], author: s.author || '', off: s.off || {}, tpl: s.tpl || S.tpl, cat: s.cat || S.cat, style: await hydrate(s.style || {}) }); }
   catch (e) { toast('Saved presets could not be read'); }
   const small = ['Inter', 'Libre Bodoni', 'GFS Didot', 'Libre Baskerville', 'Gelasio', 'Jost', 'Nunito Sans', 'Marcellus', 'Courier Prime', 'JetBrains Mono'];
   await Promise.all(small.flatMap(f => [400, 500, 700].map(w => document.fonts.load(`${w} 20px "${f}"`)))).catch(() => {});
