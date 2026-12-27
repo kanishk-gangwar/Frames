@@ -394,10 +394,47 @@ window.startFresh = () => {
 window.resumed = away => { const fresh = !S.busy && (S.saved || away > 300); if (fresh) startFresh(); return fresh; };
 if (phone) { document.querySelectorAll('[data-act="library"]').forEach(b => b.remove()); document.querySelector('#empty [data-act="open"]').className = 'primary'; document.querySelector('#empty p').textContent = 'Choose photos here, or share them to this app from your gallery.'; }
 
+/** Updates come from the project's GitHub releases. Android installs them itself; an iPhone or Mac can only be sent to the release page. */
+const APK = 'Frames-Android.apk', U = { version: '', latest: null, state: '', error: '', done: 0 };
+const newer = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(n => parseInt(n) || 0)); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+function updatePanel() {
+  const l = U.latest, has = l && newer(l.version, U.version), loading = U.state === 'download', b = $('upgo');
+  $('updated').textContent = has ? `Update to ${l.version}` : `Version ${U.version}`; $('updated').classList.toggle('new', !!has); $('updated').setAttribute('aria-label', has ? `Update to version ${l.version}` : `Version ${U.version}, check for updates`);
+  $('uptitle').textContent = U.state === 'check' ? 'Checking for updates' : has ? `Version ${l.version} is available` : U.error ? 'Could not check' : 'You have the latest version';
+  $('uptext').textContent = U.error || (!has || (android && l.apk) ? `This is version ${U.version}` : ios ? `This is version ${U.version}. Install the new one the same way you installed this one.` : android ? `This is version ${U.version}. Get the new one from the download page.` : `This is version ${U.version}. On a Mac, get the latest code and run build.sh again.`);
+  $('upnotes').textContent = has ? l.notes : '';
+  $('upbar').hidden = !loading; $('upbar').value = U.done;
+  b.disabled = loading || U.state === 'check'; b.textContent = loading ? `Downloading ${U.done}%` : !has ? 'Check again' : !android || !l.apk ? 'Open download page' : U.state === 'ready' ? 'Install' : 'Download and install';
+}
+window.updateProgress = n => { U.done = n; updatePanel(); };
+async function checkUpdates() {
+  if (U.state) return;
+  U.state = 'check'; U.error = ''; updatePanel();
+  try {
+    const r = JSON.parse(await host('latest')), apk = (r.assets || []).find(a => a.name === APK), lines = (r.body || '').replace(/\r/g, '').replace(/\*\*|`/g, '').trim().split('\n'), points = lines.filter(s => /^[-*] /.test(s));
+    U.latest = { version: r.tag_name.replace(/^v/i, ''), page: r.html_url, notes: (points.length ? points.map(s => '•' + s.slice(1)) : lines).join('\n'), apk: apk && { url: apk.browser_download_url, sha256: (apk.digest || '').replace('sha256:', '') } };
+  } catch (e) { U.error = 'Check your internet connection and try again.'; }
+  U.state = ''; updatePanel();
+}
+async function getUpdate() {
+  const l = U.latest;
+  if (!l || !newer(l.version, U.version)) return checkUpdates();
+  if (!android || !l.apk) return host('link', { url: l.page });
+  U.error = '';
+  try {
+    if (U.state !== 'ready') { U.state = 'download'; U.done = 0; updatePanel(); await host('download', l.apk); U.state = 'ready'; updatePanel(); }
+    // Closing the panel during the download keeps the file, and Install waits for the user.
+    if ($('updates').open) await host('install');
+  } catch (e) { U.state = ''; U.error = e.message; updatePanel(); }
+}
+$('updated').onclick = () => { updatePanel(); $('updates').showModal(); if (!U.latest || !newer(U.latest.version, U.version)) checkUpdates(); };
+$('upclose').onclick = () => $('updates').close(); $('upgo').onclick = guard(getUpdate);
+
 var booted = (async () => {
   try { const s = JSON.parse(await host('load')); Object.assign(S, { presets: s.presets || [], author: s.author || '', off: s.off || {}, tpl: s.tpl || S.tpl, cat: s.cat || S.cat, style: await hydrate(s.style || {}) }); }
   catch (e) { toast('Saved presets could not be read'); }
   const small = ['Inter', 'Libre Bodoni', 'GFS Didot', 'Libre Baskerville', 'Gelasio', 'Jost', 'Nunito Sans', 'Marcellus', 'Courier Prime', 'JetBrains Mono'];
   await Promise.all(small.flatMap(f => [400, 500, 700].map(w => document.fonts.load(`${w} 20px "${f}"`)))).catch(() => {});
   refresh(); if (phone) host('ready');
+  host('version').then(v => { U.version = v; updatePanel(); checkUpdates(); }).catch(() => {});
 })();

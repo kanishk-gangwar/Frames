@@ -219,6 +219,16 @@ final class Page: UIViewController, WKNavigationDelegate, WKScriptMessageHandler
             sheet.popoverPresentationController?.sourceView = view
             present(sheet, animated: true)
             reply(true, nil)
+        case "version": reply(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "", nil)
+        case "latest":
+            answer {
+                let (data, res) = try await URLSession.shared.data(from: URL(string: "https://api.github.com/repos/kanishk-gangwar/Frames/releases/latest")!)
+                guard (res as? HTTPURLResponse)?.statusCode == 200, let text = String(data: data, encoding: .utf8) else { throw Failure("GitHub did not answer") }
+                return text
+            }
+        case "link":
+            guard let u = b["url"] as? String, u.hasPrefix("https://github.com/kanishk-gangwar/Frames/releases/"), let url = URL(string: u) else { return reply(nil, "That is not a Frames page") }
+            UIApplication.shared.open(url); reply(true, nil)
         default: reply(nil, "Unknown call \(op)")
         }
     }

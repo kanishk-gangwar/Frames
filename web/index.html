@@ -6,6 +6,7 @@
   <header id="lefthead"><h2>Templates</h2><button class="link" data-close>Done</button></header>
   <nav id="tabs"></nav>
   <div id="scroller"><div id="cards"></div></div>
+  <button id="updated" class="link"></button>
   <div id="cta"><button class="primary" data-act="open">Choose a photo</button></div>
 </aside>
 <main>
@@ -33,6 +34,7 @@
   <input id="brandq" type="search" placeholder="Search brands" aria-label="Search brands"><div id="brandgrid"></div></dialog>
 <dialog id="lib"><header><h2>LightCraft library</h2><button class="link" id="libclose">Close</button></header><div id="libgrid"></div></dialog>
 <dialog id="namer"><form method="dialog"><h2>Save as my preset</h2><p>Keeps this template with your style and hidden fields.</p><input id="pname" placeholder="Preset name" maxlength="40" required><div class="btns"><button type="button" id="ncancel">Cancel</button><button class="primary" value="ok">Save</button></div></form></dialog>
+<dialog id="updates"><header><h2>Updates</h2><button class="link" id="upclose">Close</button></header><h3 id="uptitle" role="status"></h3><p id="uptext"></p><div id="upnotes"></div><progress id="upbar" max="100" value="0" aria-label="Download progress" hidden></progress><button class="primary" id="upgo"></button></dialog>
 <div id="toast" role="status"></div>
 <script src="marks.js"></script><script src="render.js"></script><script src="templates.js"></script><script src="app.js"></script>
 </body></html>

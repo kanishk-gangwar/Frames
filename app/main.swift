@@ -179,6 +179,16 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
             }
         case "reveal":
             NSWorkspace.shared.activateFileViewerSelecting((b["paths"] as? [String] ?? []).map { URL(fileURLWithPath: $0) }); reply(true, nil)
+        case "version": reply(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "", nil)
+        case "latest":
+            if headless { return reply(nil, "offline") }
+            URLSession.shared.dataTask(with: URL(string: "https://api.github.com/repos/kanishk-gangwar/Frames/releases/latest")!) { data, res, e in
+                let text = (res as? HTTPURLResponse)?.statusCode == 200 ? data.flatMap { String(data: $0, encoding: .utf8) } : nil
+                DispatchQueue.main.async { reply(text, text == nil ? e?.localizedDescription ?? "GitHub did not answer" : nil) }
+            }.resume()
+        case "link":
+            guard let u = b["url"] as? String, u.hasPrefix("https://github.com/kanishk-gangwar/Frames/releases/"), let url = URL(string: u) else { return reply(nil, "That is not a Frames page") }
+            NSWorkspace.shared.open(url); reply(true, nil)
         default: reply(nil, "unknown op \(op)")
         }
     }

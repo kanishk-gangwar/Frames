@@ -25,20 +25,28 @@ import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.max
 
 private const val ORIGIN = "https://frames.local"
 private const val TAG = "Frames"
+private const val REPO = "kanishk-gangwar/Frames"
+private const val PAGES = "https://github.com/$REPO/releases/"
 
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private val io = Executors.newSingleThreadExecutor()
+    private val net = Executors.newSingleThreadExecutor()
     private var ready = false
     private val pending = mutableListOf<Uri>()
     private var pickCall = 0
@@ -93,6 +101,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         io.shutdown()
+        net.shutdownNow()
         web.destroy()
         super.onDestroy()
     }
@@ -121,7 +130,7 @@ class MainActivity : ComponentActivity() {
         uris.forEach { uri -> runCatching { PhotoInfo.read(contentResolver, uri) }.onSuccess(::put).onFailure { Log.e(TAG, "Unreadable photo", it) } }
     }
 
-    private fun answer(id: Int, work: () -> Any) = io.execute {
+    private fun answer(id: Int, on: ExecutorService = io, work: () -> Any) = on.execute {
         val result = try {
             true to work()
         } catch (e: Exception) {
@@ -171,6 +180,66 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun connect(url: String) = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 30_000 }
+
+    private fun latest(): String {
+        val http = connect("https://api.github.com/repos/$REPO/releases/latest")
+        try {
+            check(http.responseCode == 200) { "GitHub answered ${http.responseCode}" }
+            return http.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            http.disconnect()
+        }
+    }
+
+    private fun update() = File(File(cacheDir, "update").apply { mkdirs() }, "Frames.apk")
+
+    /** Keeps the APK only when it arrived whole; Android checks its signature on install. */
+    private fun download(url: String, sha256: String) {
+        require(url.startsWith(PAGES + "download/")) { "That is not a Frames download" }
+        val file = update()
+        val part = File(file.path + ".part")
+        file.delete()
+        val hash = MessageDigest.getInstance("SHA-256")
+        val http = connect(url)
+        try {
+            check(http.responseCode == 200) { "The download is not available right now" }
+            val total = http.contentLengthLong
+            var got = 0L
+            var shown = 0L
+            http.inputStream.use { input ->
+                part.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                        hash.update(buffer, 0, n)
+                        got += n
+                        val percent = if (total > 0) got * 100 / total else 0
+                        if (percent > shown) {
+                            shown = percent
+                            runOnUiThread { if (!isDestroyed) web.evaluateJavascript("updateProgress($percent)", null) }
+                        }
+                    }
+                }
+            }
+            val sum = hash.digest().joinToString("") { "%02x".format(it) }
+            check((total < 0 || got == total) && (sha256.isEmpty() || sum == sha256)) { "The download was damaged. Try again" }
+            check(part.renameTo(file)) { "The update could not be saved" }
+        } catch (e: java.io.IOException) {
+            throw IllegalStateException("The download stopped. Check your internet connection and try again", e)
+        } finally {
+            http.disconnect()
+            part.delete()
+        }
+    }
+
+    private fun install() {
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", update().also { check(it.exists()) { "Download the update again" } })
+        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+
     private inner class Bridge {
         @JavascriptInterface
         fun chunk(id: Int, data: String) = part(id).appendBytes(Base64.decode(data, Base64.DEFAULT))
@@ -196,6 +265,16 @@ class MainActivity : ComponentActivity() {
                     send.setType("image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     startActivity(Intent.createChooser(send, null))
                     answer(id) { true }
+                }
+                "version" -> answer(id) { packageManager.getPackageInfo(packageName, 0).versionName ?: "" }
+                "latest" -> answer(id, net) { latest() }
+                "download" -> answer(id, net) { download(request.getString("url"), request.getString("sha256")); true }
+                "install" -> answer(id) { install(); true }
+                "link" -> answer(id) {
+                    val url = request.getString("url")
+                    require(url.startsWith(PAGES)) { "That is not a Frames page" }
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    true
                 }
                 else -> answer(id) { error("Unknown call $op") }
             }
